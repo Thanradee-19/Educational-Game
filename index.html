@@ -1,0 +1,239 @@
+html<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมจับคู่สูตรคูณ ป.3 สุดสนุก</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Chakra Petch', 'Kanit', sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #FFF5E4, #FFE3E1);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #FF6B6B;
+            text-shadow: 2px 2px #FFF;
+            margin-bottom: 5px;
+            font-size: 28px;
+            text-align: center;
+        }
+        .score-container {
+            font-size: 18px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            color: #4D4D4D;
+            font-weight: bold;
+        }
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            max-width: 500px;
+            width: 100%;
+        }
+        .card {
+            background-color: #FFD3B6;
+            height: 90px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 22px;
+            font-weight: bold;
+            color: transparent;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+            transition: transform 0.2s, background-color 0.2s;
+            user-select: none;
+            border: 4px solid white;
+        }
+        .card.flipped {
+            background-color: #FFFFFF;
+            color: #4D4D4D;
+            transform: scale(1.03);
+        }
+        .card.matched {
+            background-color: #A8E6CF;
+            color: #1A5F43;
+            visibility: visible;
+            cursor: default;
+            border-color: #A8E6CF;
+        }
+        .btn-restart {
+            margin-top: 25px;
+            padding: 12px 30px;
+            font-size: 18px;
+            background-color: #FF8B94;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: bold;
+        }
+        .btn-restart:hover {
+            background-color: #FF6B6B;
+        }
+        .win-message {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+            z-index: 10;
+        }
+        .win-message h2 {
+            color: #4BAEA0;
+            margin-top: 0;
+        }
+    </style>
+    <!-- นำเข้าฟอนต์ภาษาไทยน่ารักๆ จาก Google Fonts -->
+    <link href="https://googleapis.com" rel="stylesheet">
+</head>
+<body>
+
+    <h1>🎮 เกมจับคู่สูตรคูณ ป.3 🎒</h1>
+    <div class="score-container">
+        จับคู่สำเร็จ: <span id="score">0</span> / 6 คู่ | จำนวนครั้งที่กด: <span id="flips">0</span>
+    </div>
+
+    <div class="game-grid" id="gameGrid"></div>
+
+    <button class="btn-restart" onclick="initGame()">เล่นใหม่อีกครั้ง 🔁</button>
+
+    <div class="win-message" id="winMessage">
+        <h2>🎉 เก่งมากเลยจ้า! 🎉</h2>
+        <p>คุณครูภูมิใจในตัวหนูที่สุด! จับคู่ครบทั้งหมดแล้วครับ</p>
+        <button class="btn-restart" onclick="closeWinMessage()">ตกลง</button>
+    </div>
+
+    <script>
+        // รวมคลังโจทย์สูตรคูณแม่ 2-9 สำหรับเด็ก ป.3
+        const pool = [
+            { q: "2 × 5", a: "10" },
+            { q: "3 × 4", a: "12" },
+            { q: "4 × 6", a: "24" },
+            { q: "5 × 7", a: "35" },
+            { q: "6 × 8", a: "48" },
+            { q: "7 × 3", a: "21" },
+            { q: "8 × 5", a: "40" },
+            { q: "9 × 4", a: "36" },
+            { q: "5 × 5", a: "25" },
+            { q: "3 × 9", a: "27" }
+        ];
+
+        let cards = [];
+        let flippedCards = [];
+        let matchedCount = 0;
+        let flipCount = 0;
+        let canFlip = true;
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function initGame() {
+            const grid = document.getElementById('gameGrid');
+            grid.innerHTML = '';
+            flippedCards = [];
+            matchedCount = 0;
+            flipCount = 0;
+            canFlip = true;
+            document.getElementById('score').innerText = '0';
+            document.getElementById('flips').innerText = '0';
+            document.getElementById('winMessage').style.display = 'none';
+
+            // สุ่มเลือกมา 6 ข้อจากคลังโจทย์ เพื่อสร้างการ์ด 12 ใบ (โจทย์ 6 ใบ + คำตอบ 6 ใบ)
+            const selected = shuffle([...pool]).slice(0, 6);
+            cards = [];
+            
+            selected.forEach((item, index) => {
+                cards.push({ text: item.q, id: index, type: 'q' });
+                cards.push({ text: item.a, id: index, type: 'a' });
+            });
+
+            shuffle(cards);
+
+            // สร้างแผ่นการ์ดลงบนหน้าจอ
+            cards.forEach((card, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.classList.add('card');
+                cardElement.dataset.index = index;
+                cardElement.innerText = card.text;
+                cardElement.addEventListener('click', flipCard);
+                grid.appendChild(cardElement);
+            });
+        }
+
+        function flipCard() {
+            if (!canFlip) return;
+            const index = this.dataset.index;
+            const selectedCard = cards[index];
+
+            // ป้องกันการกดซ้ำใบเดิม หรือใบที่จับคู่ไปแล้ว
+            if (this.classList.contains('flipped') || this.classList.contains('matched')) return;
+
+            this.classList.add('flipped');
+            flippedCards.push({ element: this, data: selectedCard });
+
+            if (flippedCards.length === 2) {
+                flipCount++;
+                document.getElementById('flips').innerText = flipCount;
+                canFlip = false;
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+
+            // ตรวจสอบว่า ID ตรงกัน (มาจากคู่เดียวกัน) แต่เป็นคนละประเภท (ตัวหนึ่งเป็นโจทย์ อีกตัวเป็นคำตอบ)
+            if (card1.data.id === card2.data.id && card1.data.type !== card2.data.type) {
+                setTimeout(() => {
+                    card1.element.classList.add('matched');
+                    card2.element.classList.add('matched');
+                    matchedCount++;
+                    document.getElementById('score').innerText = matchedCount;
+                    flippedCards = [];
+                    canFlip = true;
+
+                    if (matchedCount === 6) {
+                        document.getElementById('winMessage').style.display = 'block';
+                    }
+                }, 400);
+            } else {
+                // ถ้าไม่จับคู่กัน ให้พลิกการ์ดกลับคืน
+                setTimeout(() => {
+                    card1.element.classList.remove('flipped');
+                    card2.element.classList.remove('flipped');
+                    flippedCards = [];
+                    canFlip = true;
+                }, 1000);
+            }
+        }
+
+        function closeWinMessage() {
+            document.getElementById('winMessage').style.display = 'none';
+        }
+
+        // เริ่มเกมทันทีเมื่อโหลดหน้าเว็บ
+        window.onload = initGame;
+    </script>
+</body>
+</html>
